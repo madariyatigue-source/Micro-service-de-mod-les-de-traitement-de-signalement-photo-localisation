@@ -1,0 +1,65 @@
+{
+  "version": "mobilenetv2-20261201-1231",
+  "best_epoch": 5,
+  "history": [
+    {
+      "phase": "A-tete",
+      "epoch": 1,
+      "train_loss": 0.3068,
+      "val_loss": 0.3303,
+      "val_f1": 0.8667,
+      "val_recall": 0.7879,
+      "val_precision": 0.963
+    },
+    {
+      "phase": "A-tete",
+      "epoch": 2,
+      "train_loss": 0.1594,
+      "val_loss": 0.2724,
+      "val_f1": 0.9375,
+      "val_recall": 0.9091,
+      "val_precision": 0.9677
+    },
+    {
+      "phase": "B-finetuning",
+      "epoch": 1,
+      "train_loss": 0.3724,
+      "val_loss": 0.2894,
+      "val_f1": 0.9206,
+      "val_recall": 0.8788,
+      "val_precision": 0.9667
+    },
+    {
+      "phase": "B-finetuning",
+      "epoch": 2,
+      "train_loss": 0.2904,
+      "val_loss": 0.2858,
+      "val_f1": 0.9375,
+      "val_recall": 0.9091,
+      "val_precision": 0.9677
+    },
+    {
+      "phase": "B-finetuning",
+      "epoch": 3,
+      "train_loss": 0.2405,
+      "val_loss": 0.3143,
+      "val_f1": 0.9412,
+      "val_recall": 0.9697,
+      "val_precision": 0.9143
+    }
+  ],
+  "val_metrics": {
+    "threshold": 0.5,
+    "tp": 32,
+    "fp": 3,
+    "tn": 9,
+    "fn": 1,
+    "accuracy": 0.9111111111111111,
+    "precision": 0.9142857142857143,
+    "recall": 0.9696969696969697,
+    "f1": 0.9411764705882354
+  },
+  "train_images": 611,
+  "val_images": 45,
+  "device": "cpu"
+}

@@ -52,3 +52,6 @@ reports/tests/**/coverage/
 # IDE
 .vscode/
 .idea/
+
+# Planches inspection ML
+reports/ml/inspection/

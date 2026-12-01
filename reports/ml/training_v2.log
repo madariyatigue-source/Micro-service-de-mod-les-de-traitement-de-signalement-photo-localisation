@@ -1,0 +1,35 @@
+[A-tete] epoch 1/5  train_loss=0.3558  val_loss=0.3517  val_f1=0.923
+[A-tete] epoch 2/5  train_loss=0.2019  val_loss=0.3104  val_f1=0.933
+[A-tete] epoch 3/5  train_loss=0.1709  val_loss=0.2985  val_f1=0.945
+[A-tete] epoch 4/5  train_loss=0.1504  val_loss=0.2779  val_f1=0.933
+[A-tete] epoch 5/5  train_loss=0.1460  val_loss=0.2779  val_f1=0.933
+[B-finetuning] epoch 1/10  train_loss=0.2463  val_loss=0.3085  val_f1=0.903
+[B-finetuning] epoch 2/10  train_loss=0.1689  val_loss=0.3250  val_f1=0.901
+[B-finetuning] epoch 3/10  train_loss=0.1582  val_loss=0.3510  val_f1=0.899
+[B-finetuning] epoch 4/10  train_loss=0.1426  val_loss=0.3348  val_f1=0.923
+[B-finetuning] arrêt anticipé (pas d'amélioration depuis 4 époques)
+
+Modèle enregistré : models/waste_mobilenetv2_v2.pt  (version mobilenetv2-20261201-1402, seuil 0.427, val F1 0.946)
+	Command being timed: "python3 -u -m app.ml.train --data data/processed_oro_v2 --output models/waste_mobilenetv2_v2.pt --img-size 224 --batch-size 8 --workers 0 --epochs-head 5 --epochs-ft 10 --unfreeze-blocks 4 --lr-head 0.001 --lr-ft 0.0001 --patience 4 --seed 42"
+	User time (seconds): 191.45
+	System time (seconds): 77.91
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 4:29.30
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 505004
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 56319513
+	Voluntary context switches: 7
+	Involuntary context switches: 2333
+	Swaps: 0
+	File system inputs: 8
+	File system outputs: 17888
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

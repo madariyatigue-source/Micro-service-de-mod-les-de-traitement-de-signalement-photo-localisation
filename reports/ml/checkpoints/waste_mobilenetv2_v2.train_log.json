@@ -1,0 +1,101 @@
+{
+  "version": "mobilenetv2-20261201-1402",
+  "best_epoch": 3,
+  "history": [
+    {
+      "phase": "A-tete",
+      "epoch": 1,
+      "train_loss": 0.3558,
+      "val_loss": 0.3517,
+      "val_f1": 0.9231,
+      "val_recall": 0.9333,
+      "val_precision": 0.913
+    },
+    {
+      "phase": "A-tete",
+      "epoch": 2,
+      "train_loss": 0.2019,
+      "val_loss": 0.3104,
+      "val_f1": 0.9333,
+      "val_recall": 0.9333,
+      "val_precision": 0.9333
+    },
+    {
+      "phase": "A-tete",
+      "epoch": 3,
+      "train_loss": 0.1709,
+      "val_loss": 0.2985,
+      "val_f1": 0.9451,
+      "val_recall": 0.9556,
+      "val_precision": 0.9348
+    },
+    {
+      "phase": "A-tete",
+      "epoch": 4,
+      "train_loss": 0.1504,
+      "val_loss": 0.2779,
+      "val_f1": 0.9333,
+      "val_recall": 0.9333,
+      "val_precision": 0.9333
+    },
+    {
+      "phase": "A-tete",
+      "epoch": 5,
+      "train_loss": 0.146,
+      "val_loss": 0.2779,
+      "val_f1": 0.9333,
+      "val_recall": 0.9333,
+      "val_precision": 0.9333
+    },
+    {
+      "phase": "B-finetuning",
+      "epoch": 1,
+      "train_loss": 0.2463,
+      "val_loss": 0.3085,
+      "val_f1": 0.9032,
+      "val_recall": 0.9333,
+      "val_precision": 0.875
+    },
+    {
+      "phase": "B-finetuning",
+      "epoch": 2,
+      "train_loss": 0.1689,
+      "val_loss": 0.325,
+      "val_f1": 0.9011,
+      "val_recall": 0.9111,
+      "val_precision": 0.8913
+    },
+    {
+      "phase": "B-finetuning",
+      "epoch": 3,
+      "train_loss": 0.1582,
+      "val_loss": 0.351,
+      "val_f1": 0.8989,
+      "val_recall": 0.8889,
+      "val_precision": 0.9091
+    },
+    {
+      "phase": "B-finetuning",
+      "epoch": 4,
+      "train_loss": 0.1426,
+      "val_loss": 0.3348,
+      "val_f1": 0.9231,
+      "val_recall": 0.9333,
+      "val_precision": 0.913
+    }
+  ],
+  "val_metrics": {
+    "threshold": 0.42742854356765747,
+    "tp": 44,
+    "fp": 4,
+    "tn": 10,
+    "fn": 1,
+    "accuracy": 0.9152542372881356,
+    "precision": 0.9166666666666666,
+    "recall": 0.9777777777777777,
+    "f1": 0.946236559139785
+  },
+  "train_images": 681,
+  "val_images": 59,
+  "device": "cpu"
+}

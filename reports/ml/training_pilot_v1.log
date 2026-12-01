@@ -1,0 +1,30 @@
+[A-tete] epoch 1/2  train_loss=0.3068  val_loss=0.3303  val_f1=0.867
+[A-tete] epoch 2/2  train_loss=0.1594  val_loss=0.2724  val_f1=0.937
+[B-finetuning] epoch 1/3  train_loss=0.3724  val_loss=0.2894  val_f1=0.921
+[B-finetuning] epoch 2/3  train_loss=0.2904  val_loss=0.2858  val_f1=0.937
+[B-finetuning] epoch 3/3  train_loss=0.2405  val_loss=0.3143  val_f1=0.941
+
+Modèle enregistré : models/waste_mobilenetv2_pilot.pt  (version mobilenetv2-20261201-1231, seuil 0.500, val F1 0.941)
+	Command being timed: "python3 -m app.ml.train --data data/processed_bangladesh_v1 --output models/waste_mobilenetv2_pilot.pt --img-size 160 --batch-size 4 --workers 0 --epochs-head 2 --epochs-ft 3 --unfreeze-blocks 4 --patience 3 --seed 42"
+	User time (seconds): 65.19
+	System time (seconds): 8.83
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:13.94
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 394920
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 6254663
+	Voluntary context switches: 7
+	Involuntary context switches: 566
+	Swaps: 0
+	File system inputs: 8
+	File system outputs: 17896
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
