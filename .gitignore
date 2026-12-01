@@ -1,0 +1,54 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+*.db
+# données et modèles volumineux
+data/raw/
+data/processed/
+models/*.pt
+models/*.json
+uploads/
+
+# Environnement Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+
+# Secrets et configurations locales
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+service-account*.json
+
+# Donnees Machine Learning
+data/*
+!data/.gitkeep
+
+# Poids des modeles
+models/*
+!models/.gitkeep
+*.pt
+*.pth
+*.onnx
+*.tflite
+
+# Images et fichiers temporaires
+uploads/
+*.zip
+*.tar.gz
+
+# Rapports HTML generes
+reports/tests/**/coverage/
+
+# IDE
+.vscode/
+.idea/

@@ -1,0 +1,23 @@
+{
+  "_aide": "Dans http://127.0.0.1:8000/docs : POST /v1/signalements/pre-validate. Coller un objet. Changer signalement_id à chaque essai (un signalement déjà traité renvoie sa décision sans retraitement).",
+  "valide_attendu": {
+    "signalement_id": "essai-001", "user_id": "citoyen-1",
+    "photo_url": "http://127.0.0.1:8000/static/dechets_1.jpg",
+    "latitude": 3.8700, "longitude": 11.5350
+  },
+  "rejet_hors_yaounde": {
+    "signalement_id": "essai-002", "user_id": "citoyen-2",
+    "photo_url": "http://127.0.0.1:8000/static/dechets_2.jpg",
+    "latitude": 4.0511, "longitude": 9.7679
+  },
+  "rejet_image_illisible": {
+    "signalement_id": "essai-003", "user_id": "citoyen-3",
+    "photo_url": "http://127.0.0.1:8000/static/inexistante.jpg",
+    "latitude": 3.8480, "longitude": 11.5021
+  },
+  "rejet_coordonnees_invalides": {
+    "signalement_id": "essai-004", "user_id": "citoyen-4",
+    "photo_url": "http://127.0.0.1:8000/static/dechets_3.jpg",
+    "latitude": 0.0, "longitude": 0.0
+  }
+}

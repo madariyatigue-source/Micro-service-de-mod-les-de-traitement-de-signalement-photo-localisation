@@ -1,0 +1,5 @@
+# Inférence et entraînement du modèle (Phase 2)
+-r requirements.txt
+torch>=2.2
+torchvision>=0.17
+# transformers>=4.44   # seulement pour la référence CLIP (MODEL_BACKEND=clip)
