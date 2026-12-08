@@ -55,3 +55,7 @@ reports/tests/**/coverage/
 
 # Planches inspection ML
 reports/ml/inspection/
+
+# Rapports et empreintes des modeles ML
+!models/*.sha256
+!models/*.train_log.json

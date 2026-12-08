@@ -1,0 +1,175 @@
+{
+  "protocol": "fixed_checkpoint_threshold",
+  "models": {
+    "v3": {
+      "info": {
+        "backend": "MobileNetPredictor",
+        "version": "mobilenetv2-20261202-1610",
+        "threshold": 0.34529706835746765,
+        "trained_at": "2026-12-02T16:10:23",
+        "val_metrics": {
+          "threshold": 0.34529706835746765,
+          "tp": 45,
+          "fp": 5,
+          "tn": 9,
+          "fn": 0,
+          "accuracy": 0.9152542372881356,
+          "precision": 0.9,
+          "recall": 1.0,
+          "f1": 0.9473684210526316
+        },
+        "classes": [
+          "dechets",
+          "propre"
+        ]
+      },
+      "checkpoint_sha256": "a182e94f7b4e9d21988b5767bda1258fb46f39b29f3ade5dffc79dea0c2fcad1",
+      "domains": {
+        "historical": {
+          "threshold": 0.34529706835746765,
+          "tp": 44,
+          "fp": 17,
+          "tn": 37,
+          "fn": 4,
+          "accuracy": 0.7941176470588235,
+          "precision": 0.7213114754098361,
+          "recall": 0.9166666666666666,
+          "f1": 0.8073394495412843,
+          "specificity": 0.6851851851851852,
+          "roc_auc": 0.9270833333333334,
+          "balanced_accuracy": 0.8009259259259259,
+          "images": 102,
+          "duration_seconds": 3.4
+        },
+        "streetview": {
+          "threshold": 0.34529706835746765,
+          "tp": 26,
+          "fp": 83,
+          "tn": 490,
+          "fn": 814,
+          "accuracy": 0.3651804670912951,
+          "precision": 0.23853211009174313,
+          "recall": 0.030952380952380953,
+          "f1": 0.05479452054794521,
+          "specificity": 0.8551483420593369,
+          "roc_auc": 0.3537210172026926,
+          "balanced_accuracy": 0.4430503615058589,
+          "images": 1413,
+          "duration_seconds": 116.72
+        },
+        "kaggle_external": {
+          "threshold": 0.34529706835746765,
+          "tp": 0,
+          "fp": 5,
+          "tn": 191,
+          "fn": 0,
+          "accuracy": 0.9744897959183674,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "specificity": 0.9744897959183674,
+          "roc_auc": null,
+          "balanced_accuracy": null,
+          "images": 196,
+          "duration_seconds": 4.04
+        }
+      }
+    },
+    "v4": {
+      "info": {
+        "backend": "MobileNetPredictor",
+        "version": "mobilenetv2-v4-20261207-1751",
+        "threshold": 0.34,
+        "trained_at": "2026-12-07T17:51:42",
+        "val_metrics": {
+          "threshold": 0.34,
+          "tp": 129,
+          "fp": 31,
+          "tn": 83,
+          "fn": 16,
+          "accuracy": 0.8185328185328186,
+          "precision": 0.80625,
+          "recall": 0.8896551724137931,
+          "f1": 0.8459016393442622,
+          "specificity": 0.7280701754385965,
+          "balanced_accuracy": 0.8088626739261948
+        },
+        "classes": [
+          "dechets",
+          "propre"
+        ]
+      },
+      "checkpoint_sha256": "5a4e8c3861bdff1723824adbe6f1fdb6de11763dc83cca246188f62d9c85c0bd",
+      "domains": {
+        "historical": {
+          "threshold": 0.34,
+          "tp": 38,
+          "fp": 3,
+          "tn": 51,
+          "fn": 10,
+          "accuracy": 0.8725490196078431,
+          "precision": 0.926829268292683,
+          "recall": 0.7916666666666666,
+          "f1": 0.8539325842696629,
+          "specificity": 0.9444444444444444,
+          "roc_auc": 0.9209104938271605,
+          "balanced_accuracy": 0.8680555555555556,
+          "images": 102,
+          "duration_seconds": 2.21
+        },
+        "streetview": {
+          "threshold": 0.34,
+          "tp": 427,
+          "fp": 438,
+          "tn": 135,
+          "fn": 413,
+          "accuracy": 0.39773531493276715,
+          "precision": 0.4936416184971098,
+          "recall": 0.5083333333333333,
+          "f1": 0.5008797653958944,
+          "specificity": 0.2356020942408377,
+          "roc_auc": 0.38849414111194214,
+          "balanced_accuracy": 0.3719677137870855,
+          "images": 1413,
+          "duration_seconds": 110.62
+        },
+        "kaggle_external": {
+          "threshold": 0.34,
+          "tp": 0,
+          "fp": 1,
+          "tn": 195,
+          "fn": 0,
+          "accuracy": 0.9948979591836735,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "specificity": 0.9948979591836735,
+          "roc_auc": null,
+          "balanced_accuracy": null,
+          "images": 196,
+          "duration_seconds": 3.93
+        }
+      }
+    }
+  },
+  "comparisons": {
+    "historical": {
+      "both_correct": 75,
+      "both_wrong": 7,
+      "errors_corrected": 14,
+      "new_errors": 6
+    },
+    "streetview": {
+      "both_correct": 161,
+      "both_wrong": 496,
+      "errors_corrected": 401,
+      "new_errors": 355
+    },
+    "kaggle_external": {
+      "both_correct": 191,
+      "both_wrong": 1,
+      "errors_corrected": 4,
+      "new_errors": 0
+    }
+  }
+}
