@@ -13,6 +13,7 @@ from app.workers.listeners.validation_metier_listener import ValidationMetierLis
 from app.workers.expiration_worker import ExpirationWorker
 from app.workers.outbox_worker import OutboxWorker
 from tests.conftest import FakePredictor
+from tests.test_outbox_worker import auth_response
 from tests.test_mobile_routes import post
 
 
@@ -20,7 +21,7 @@ from tests.test_mobile_routes import post
 def flow(mdb, monkeypatch, jwt_headers, api_headers):
     for k, v in {
         'VALIDATE_ON_UPLOAD': 'false',
-        'GREEN_TOKENS_URL_TEMPLATE': 'https://green.example.test/reports/{signalement_id}',
+        'GREEN_TOKENS_URL_TEMPLATE': 'https://green.example.test/v1/users/{utilisateur_id}/green-tokens/credit',
         'GREEN_TOKENS_SERVICE_TOKEN': 'test-service-token',
         'GREEN_TOKENS_TIMEOUT_SECONDS': '15',
         'OUTBOX_MAX_ATTEMPTS': '3',
@@ -88,7 +89,7 @@ class Flow:
         requests = []
         def handler(req):
             requests.append(req)
-            return httpx.Response(code, request=req)
+            return auth_response(req, code)
         w = OutboxWorker()
         w.client.close()
         w.client = httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=False)
@@ -118,15 +119,17 @@ def test_confirmation_et_transmission(flow):
         assert info['statut_pipeline'] == 'valide'
         assert info['zone']['nb_valides'] == 2
         assert info['recompense']['tokens_calcules'] == tokens
-    count, requests = flow.send(204)
+    count, requests = flow.send(200)
     assert count == 2 and len(requests) == 2
     assert {r.headers['Idempotency-Key']: json.loads(r.content) for r in requests} == {
-        f'green_tokens:{a}': {'statut': 'VALIDE', 'tokens': 10},
-        f'green_tokens:{b}': {'statut': 'VALIDE', 'tokens': 2}}
+        f'green_tokens:{a}': {'tokens': 10, 'signalement_id': a, 'motif': 'SIGNALEMENT_VALIDE'},
+        f'green_tokens:{b}': {'tokens': 2, 'signalement_id': b, 'motif': 'SIGNALEMENT_VALIDE'}}
     for sid in (a, b):
         info = flow.suivi(sid)
         assert info['recompense']['statut_transmission'] == 'envoye'
-        assert info['recompense']['green_token_attribue'] is False
+        assert info['recompense']['green_token_attribue'] is True
+        assert flow.signal(sid)['statut'] == 'VALIDE'
+        assert flow.signal(sid)['auth_transaction_id']
 
 
 @pytest.mark.parametrize('kind,reason', [('image','AUCUNE_ORDURE_DETECTEE'), ('gps','POSITION_HORS_YAOUNDE')])
@@ -182,9 +185,9 @@ def test_panne_et_reprise_http(flow):
     a, b = flow.pair()
     count, first = flow.send(503)
     assert count == 0 and len(first) == 2
-    assert flow.send(204) == (0, [])
+    assert flow.send(200) == (0, [])
     flow.now += timedelta(seconds=31)
-    count, second = flow.send(204)
+    count, second = flow.send(200)
     assert count == 2
     assert {r.headers['Idempotency-Key'] for r in first} == {r.headers['Idempotency-Key'] for r in second}
     for sid in (a,b):
@@ -193,9 +196,9 @@ def test_panne_et_reprise_http(flow):
 
 def test_reexecution(flow):
     flow.pair()
-    assert flow.send(204)[0] == 2
+    assert flow.send(200)[0] == 2
     assert flow.listener.poll_once() == 0
-    assert flow.send(204) == (0, [])
+    assert flow.send(200) == (0, [])
     assert flow.db.outbox.count_documents({}) == 2
     assert flow.db.decisions.count_documents({}) == 2
 

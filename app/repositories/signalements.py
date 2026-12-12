@@ -402,3 +402,82 @@ def liberer_reservations_expirees(
         total += int(liberee)
 
     return total
+
+
+# ==========================================
+# CONFIRMATION DU CREDIT GREEN TOKENS
+# ==========================================
+
+def confirmer_credit_green_tokens(
+    signalement_id: str,
+    utilisateur_id: str,
+    transaction_id: str,
+    maintenant: datetime,
+    *,
+    session: ClientSession,
+) -> None:
+    """Synchronise le statut mobile apres confirmation Auth."""
+
+    if not session.in_transaction:
+        raise RuntimeError(
+            "Transaction MongoDB obligatoire"
+        )
+
+    document = _recuperer_document(
+        signalement_id,
+        session=session,
+    )
+
+    if document is None:
+        raise ValueError(
+            f"Signalement introuvable : {signalement_id}"
+        )
+
+    if document.get("utilisateur_id") != utilisateur_id:
+        raise ValueError(
+            "Beneficiaire Green Tokens incompatible"
+        )
+
+    if document.get("statut_pipeline") != "valide":
+        raise ValueError(
+            "Signalement non valide par le pipeline"
+        )
+
+    ancienne_transaction = document.get(
+        "auth_transaction_id"
+    )
+
+    if (
+        ancienne_transaction is not None
+        and ancienne_transaction != transaction_id
+    ):
+        raise ValueError(
+            "Transaction Auth incompatible"
+        )
+
+    resultat = _collection().update_one(
+        {
+            "_id": document["_id"],
+            "utilisateur_id": utilisateur_id,
+            "statut_pipeline": "valide",
+            "$or": [
+                {"auth_transaction_id": None},
+                {"auth_transaction_id": transaction_id},
+            ],
+        },
+        {
+            "$set": {
+                "statut": "VALIDE",
+                "green_token_attribue": True,
+                "auth_transaction_id": transaction_id,
+                "green_token_attribue_at":
+                    normaliser_utc(maintenant),
+            },
+        },
+        session=session,
+    )
+
+    if resultat.matched_count != 1:
+        raise ReservationPerdue(
+            f"Confirmation refusee : {signalement_id}"
+        )

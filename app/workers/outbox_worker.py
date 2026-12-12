@@ -57,14 +57,14 @@ class OutboxWorker:
                 "GREEN_TOKENS_URL_TEMPLATE absent"
             )
 
-        if template.count("{signalement_id}") != 1:
+        if template.count("{utilisateur_id}") != 1:
             raise ValueError(
                 "L'URL doit contenir exactement "
-                "un paramètre {signalement_id}"
+                "un paramètre {utilisateur_id}"
             )
 
         exemple = template.replace(
-            "{signalement_id}",
+            "{utilisateur_id}",
             "test",
         )
 
@@ -122,19 +122,19 @@ class OutboxWorker:
 
     def _construire_url(
         self,
-        signalement_id: str,
+        utilisateur_id: str,
     ) -> str:
-        """Construit l'URL du signalement concerné."""
+        """Construit l'URL du bénéficiaire."""
 
         identifiant = quote(
-            signalement_id,
+            utilisateur_id,
             safe="",
         )
 
         return (
             self.settings.GREEN_TOKENS_URL_TEMPLATE
             .replace(
-                "{signalement_id}",
+                "{utilisateur_id}",
                 identifiant,
             )
         )
@@ -198,11 +198,18 @@ class OutboxWorker:
             "signalement_id"
         )
 
+        utilisateur_id = evenement.get(
+            "utilisateur_id"
+        )
+
         payload = evenement.get("payload")
 
         if (
             not isinstance(signalement_id, str)
             or not signalement_id.strip()
+            or len(signalement_id) > 120
+            or not isinstance(utilisateur_id, str)
+            or not utilisateur_id.strip()
             or not isinstance(payload, dict)
         ):
             return self._enregistrer_echec(
@@ -217,7 +224,7 @@ class OutboxWorker:
             payload.get("statut") != "VALIDE"
             or isinstance(tokens, bool)
             or not isinstance(tokens, int)
-            or tokens < 0
+            or not 0 <= tokens <= 1000
         ):
             return self._enregistrer_echec(
                 evenement,
@@ -226,7 +233,7 @@ class OutboxWorker:
             )
 
         url = self._construire_url(
-            signalement_id
+            utilisateur_id
         )
 
         headers = {
@@ -242,13 +249,14 @@ class OutboxWorker:
 
         # Ne transmettre que les champs du contrat.
         corps = {
-            "statut": "VALIDE",
             "tokens": tokens,
+            "signalement_id": signalement_id,
+            "motif": "SIGNALEMENT_VALIDE",
         }
 
         try:
 
-            reponse = self.client.patch(
+            reponse = self.client.post(
                 url,
                 json=corps,
                 headers=headers,
@@ -270,13 +278,55 @@ class OutboxWorker:
 
         code = reponse.status_code
 
-        # Succès définitif selon le contrat proposé.
-        if code in (200, 204):
+        # Le contrat Auth exige une confirmation JSON.
+        if code == 200:
+            try:
+                confirmation = reponse.json()
+            except ValueError:
+                return self._enregistrer_echec(
+                    evenement,
+                    "CONFIRMATION_AUTH_JSON_INVALIDE",
+                )
+
+            if not isinstance(confirmation, dict):
+                return self._enregistrer_echec(
+                    evenement,
+                    "CONFIRMATION_AUTH_JSON_INVALIDE",
+                )
+
+            credit = confirmation.get("tokens_credites")
+            solde = confirmation.get("green_tokens")
+            transaction_id = confirmation.get(
+                "transaction_id"
+            )
+
+            if (
+                confirmation.get("utilisateur_id")
+                != utilisateur_id
+                or confirmation.get("signalement_id")
+                != signalement_id
+                or confirmation.get("motif")
+                != "SIGNALEMENT_VALIDE"
+                or type(credit) is not int
+                or credit != tokens
+                or type(solde) is not int
+                or solde < 0
+                or not isinstance(transaction_id, str)
+                or not transaction_id.strip()
+                or type(
+                    confirmation.get("deja_credite")
+                ) is not bool
+            ):
+                return self._enregistrer_echec(
+                    evenement,
+                    "CONFIRMATION_AUTH_INCOHERENTE",
+                )
 
             repo_outbox.marquer_envoye(
                 evenement_id=evenement["_id"],
                 claim_id=evenement["claim_id"],
                 maintenant=self._maintenant(),
+                transaction_id=transaction_id,
             )
 
             log.info(
@@ -285,6 +335,12 @@ class OutboxWorker:
             )
 
             return True
+
+        if code == 204:
+            return self._enregistrer_echec(
+                evenement,
+                "HTTP_204_CONFIRMATION_ABSENTE",
+            )
 
         # Erreurs potentiellement temporaires.
         if (

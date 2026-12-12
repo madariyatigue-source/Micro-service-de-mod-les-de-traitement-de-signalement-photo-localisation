@@ -16,7 +16,7 @@ from tests.test_repository_outbox import NOW, add, col
 @pytest.fixture(autouse=True)
 def settings(env, monkeypatch):
     for key, value in {
-        'GREEN_TOKENS_URL_TEMPLATE': 'https://green.example.test/reports/{signalement_id}',
+        'GREEN_TOKENS_URL_TEMPLATE': 'https://green.example.test/v1/users/{utilisateur_id}/green-tokens/credit',
         'GREEN_TOKENS_SERVICE_TOKEN': 'test-service-token',
         'GREEN_TOKENS_TIMEOUT_SECONDS': '15',
         'OUTBOX_MAX_ATTEMPTS': '3',
@@ -44,25 +44,51 @@ def transport(worker, handler):
     worker.client = httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=False)
 
 
+def auth_response(req, code=200, replay=False):
+    if code != 200:
+        return httpx.Response(code, request=req)
+
+    body = json.loads(req.content)
+    from urllib.parse import unquote
+    user = unquote(req.url.raw_path.decode().split('/')[3])
+    sid = body['signalement_id']
+
+    return httpx.Response(
+        200,
+        request=req,
+        json={
+            'transaction_id': 'tx-' + sid,
+            'utilisateur_id': user,
+            'signalement_id': sid,
+            'tokens_credites': body['tokens'],
+            'green_tokens': body['tokens'],
+            'motif': body['motif'],
+            'deja_credite': replay,
+        },
+    )
+
+
 def reply(worker, code):
-    handler = Mock(side_effect=lambda req: httpx.Response(code, request=req))
+    handler = Mock(
+        side_effect=lambda req: auth_response(req, code)
+    )
     transport(worker, handler)
     return handler
 
 
-@pytest.mark.parametrize('code', [200, 204])
+@pytest.mark.parametrize('code', [200])
 @pytest.mark.parametrize('tokens', [0, 10])
 def test_succes_et_contrat(mdb, worker, code, tokens):
-    eid = add(mdb, sid='s/1 ?', tokens=tokens)
+    eid = add(mdb, sid='s/1 ?', tokens=tokens, user='u/1 ?')
     handler = reply(worker, code)
     assert worker.poll_once() == 1
     req = handler.call_args.args[0]
-    assert req.method == 'PATCH'
-    assert str(req.url) == 'https://green.example.test/reports/s%2F1%20%3F'
+    assert req.method == 'POST'
+    assert str(req.url) == 'https://green.example.test/v1/users/u%2F1%20%3F/green-tokens/credit'
     assert req.headers['Authorization'] == 'Bearer test-service-token'
     assert req.headers['Idempotency-Key'] == eid
     assert req.headers['Accept'] == 'application/json'
-    assert json.loads(req.content) == {'statut': 'VALIDE', 'tokens': tokens}
+    assert json.loads(req.content) == {'tokens': tokens, 'signalement_id': 's/1 ?', 'motif': 'SIGNALEMENT_VALIDE'}
     doc = repo.recuperer_evenement(eid)
     assert doc['statut'] == repo.ENVOYE and doc['sent_at'] == NOW
     assert worker.poll_once() == 0
@@ -111,7 +137,7 @@ def test_retry_meme_cle(mdb, worker, monkeypatch):
     keys = []
     def handler(req):
         keys.append(req.headers['Idempotency-Key'])
-        return httpx.Response(next(codes), request=req)
+        return auth_response(req, next(codes))
     transport(worker, handler)
     assert worker.poll_once() == 0
     assert worker.poll_once() == 0
@@ -178,7 +204,7 @@ def test_reprise_apres_confirmation_locale_perdue(mdb, worker, monkeypatch):
     assert all(c.args[0].headers['Idempotency-Key'] == eid for c in handler.call_args_list)
 
 
-@pytest.mark.parametrize('key,value', [('GREEN_TOKENS_URL_TEMPLATE',''), ('GREEN_TOKENS_URL_TEMPLATE','https://example.test/no-id'), ('GREEN_TOKENS_URL_TEMPLATE','ftp://example.test/{signalement_id}'), ('GREEN_TOKENS_URL_TEMPLATE','https://user:pass@example.test/{signalement_id}'), ('GREEN_TOKENS_SERVICE_TOKEN',' '), ('GREEN_TOKENS_TIMEOUT_SECONDS','0'), ('GREEN_TOKENS_TIMEOUT_SECONDS','300'), ('OUTBOX_CLAIM_TIMEOUT_MINUTES','0'), ('OUTBOX_MAX_ATTEMPTS','0')])
+@pytest.mark.parametrize('key,value', [('GREEN_TOKENS_URL_TEMPLATE',''), ('GREEN_TOKENS_URL_TEMPLATE','https://example.test/no-id'), ('GREEN_TOKENS_URL_TEMPLATE','ftp://example.test/{utilisateur_id}'), ('GREEN_TOKENS_URL_TEMPLATE','https://user:pass@example.test/{utilisateur_id}'), ('GREEN_TOKENS_SERVICE_TOKEN',' '), ('GREEN_TOKENS_TIMEOUT_SECONDS','0'), ('GREEN_TOKENS_TIMEOUT_SECONDS','300'), ('OUTBOX_CLAIM_TIMEOUT_MINUTES','0'), ('OUTBOX_MAX_ATTEMPTS','0')])
 def test_configuration_invalide(monkeypatch,key,value):
     monkeypatch.setenv(key,value)
     get_settings.cache_clear()
@@ -211,3 +237,65 @@ def test_boucle_reprise_et_arret(monkeypatch):
     assert poll.call_count == 2
     assert waits == [5,5]
     assert worker.client.is_closed
+
+
+def test_http_204_sans_confirmation(mdb, worker):
+    eid = add(mdb)
+    reply(worker, 204)
+
+    assert worker.poll_once() == 0
+
+    doc = repo.recuperer_evenement(eid)
+
+    assert doc['statut'] == repo.EN_ATTENTE
+    assert doc['derniere_erreur'] == 'HTTP_204_CONFIRMATION_ABSENTE'
+
+
+@pytest.mark.parametrize('changes', [
+    {'tokens_credites': 999},
+    {'tokens_credites': True},
+    {'utilisateur_id': 'intrus'},
+    {'signalement_id': 'autre'},
+    {'transaction_id': ''},
+    {'deja_credite': 'true'},
+    {'green_tokens': -1},
+    {'motif': 'AUTRE'},
+])
+def test_confirmation_auth_incoherente(mdb, worker, changes):
+    eid = add(mdb)
+
+    def handler(req):
+        body = auth_response(req).json()
+        body.update(changes)
+        return httpx.Response(200, json=body, request=req)
+
+    transport(worker, handler)
+
+    assert worker.poll_once() == 0
+    doc = repo.recuperer_evenement(eid)
+    assert doc['statut'] == repo.EN_ATTENTE
+    assert doc['derniere_erreur'] == 'CONFIRMATION_AUTH_INCOHERENTE'
+
+
+def test_confirmation_json_invalide(mdb, worker):
+    eid = add(mdb)
+
+    transport(worker, lambda req: httpx.Response(
+        200, content=b'invalide', request=req
+    ))
+
+    assert worker.poll_once() == 0
+    assert repo.recuperer_evenement(eid)['derniere_erreur'] == (
+        'CONFIRMATION_AUTH_JSON_INVALIDE'
+    )
+
+
+def test_credit_deja_effectue(mdb, worker):
+    eid = add(mdb)
+
+    transport(worker, lambda req: auth_response(
+        req, replay=True
+    ))
+
+    assert worker.poll_once() == 1
+    assert repo.recuperer_evenement(eid)['statut'] == repo.ENVOYE

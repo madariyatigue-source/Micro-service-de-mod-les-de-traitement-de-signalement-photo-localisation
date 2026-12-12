@@ -40,6 +40,17 @@ def col(db):
 def add(db, sid='s1', tokens=10, user='u1', now=NOW):
     with db.client.start_session() as session:
         with session.start_transaction():
+            db[get_settings().COL_SIGNALEMENTS].update_one(
+                {'_id': sid},
+                {'$setOnInsert': {
+                    'utilisateur_id': user,
+                    'statut_pipeline': 'valide',
+                    'statut': 'EN_TRAITEMENT',
+                    'green_token_attribue': False,
+                }},
+                upsert=True,
+                session=session,
+            )
             return repo.enregistrer_evenement_green_tokens(
                 decision(sid, tokens), user, now, session=session)
 
@@ -105,7 +116,7 @@ def test_rollback(mdb):
 def test_idempotence_apres_envoi(mdb):
     eid = add(mdb)
     claim = repo.reserver_evenement(NOW)
-    repo.marquer_envoye(eid, claim['claim_id'], NOW)
+    repo.marquer_envoye(eid, claim['claim_id'], NOW, transaction_id='tx-test')
     before = repo.recuperer_evenement(eid)
     assert add(mdb, now=NOW+timedelta(hours=1)) == eid
     assert repo.recuperer_evenement(eid) == before
@@ -156,7 +167,7 @@ def test_envoi(mdb):
     eid=add(mdb)
     c=repo.reserver_evenement(NOW)
     later=NOW+timedelta(seconds=1)
-    repo.marquer_envoye(eid,c['claim_id'],later)
+    repo.marquer_envoye(eid,c['claim_id'],later, transaction_id='tx-test')
     d=repo.recuperer_evenement(eid)
     assert d['statut']==repo.ENVOYE and d['sent_at']==later
     assert all(d[k] is None for k in ('claim_id','claimed_at','prochaine_tentative','derniere_erreur'))
@@ -175,11 +186,11 @@ def test_retry_et_ancienne_reservation(mdb):
     b=repo.reserver_evenement(due)
     assert b['claim_id']!=a['claim_id'] and b['tentatives']==2
     with pytest.raises(repo.ReservationOutboxPerdue):
-        repo.marquer_envoye(eid,a['claim_id'],due)
+        repo.marquer_envoye(eid,a['claim_id'],due, transaction_id='tx-test')
     with pytest.raises(repo.ReservationOutboxPerdue):
         repo.enregistrer_echec(eid,a['claim_id'],'ancienne',due)
     assert repo.recuperer_evenement(eid)==b
-    repo.marquer_envoye(eid,b['claim_id'],due)
+    repo.marquer_envoye(eid,b['claim_id'],due, transaction_id='tx-test')
     assert repo.recuperer_evenement(eid)['derniere_erreur'] is None
 
 
@@ -219,7 +230,7 @@ def test_expiration_frontiere(mdb):
     assert d['prochaine_tentative']==limit+timedelta(seconds=30)
     assert repo.recuperer_evenement(b['_id'])==b
     with pytest.raises(repo.ReservationOutboxPerdue):
-        repo.marquer_envoye(eid,a['claim_id'],limit)
+        repo.marquer_envoye(eid,a['claim_id'],limit, transaction_id='tx-test')
 
 
 def test_expiration_derniere_tentative(mdb):
@@ -228,3 +239,80 @@ def test_expiration_derniere_tentative(mdb):
     repo.reserver_evenement(NOW)
     assert repo.liberer_reservations_expirees(NOW+timedelta(minutes=5))==1
     assert repo.recuperer_evenement(eid)['statut']==repo.ECHEC
+
+
+def test_synchronisation_signalement(mdb):
+    eid = add(mdb)
+    c = repo.reserver_evenement(NOW)
+
+    repo.marquer_envoye(
+        eid, c['claim_id'], NOW,
+        transaction_id='tx-confirmation',
+    )
+
+    signal = mdb[get_settings().COL_SIGNALEMENTS].find_one(
+        {'_id': 's1'}
+    )
+    event = repo.recuperer_evenement(eid)
+
+    assert signal['statut'] == 'VALIDE'
+    assert signal['statut_pipeline'] == 'valide'
+    assert signal['green_token_attribue'] is True
+    assert signal['auth_transaction_id'] == 'tx-confirmation'
+    assert event['statut'] == repo.ENVOYE
+    assert event['auth_transaction_id'] == 'tx-confirmation'
+
+
+@pytest.mark.parametrize('changes', [
+    {'utilisateur_id': 'autre-user'},
+    {'statut_pipeline': 'rejete'},
+    {'auth_transaction_id': 'tx-incompatible'},
+])
+def test_confirmation_incoherente(mdb, changes):
+    eid = add(mdb)
+    c = repo.reserver_evenement(NOW)
+
+    signals = mdb[get_settings().COL_SIGNALEMENTS]
+    signals.update_one({'_id': 's1'}, {'$set': changes})
+
+    before = signals.find_one({'_id': 's1'})
+
+    with pytest.raises(ValueError):
+        repo.marquer_envoye(
+            eid, c['claim_id'], NOW,
+            transaction_id='tx-test',
+        )
+
+    assert signals.find_one({'_id': 's1'}) == before
+    assert repo.recuperer_evenement(eid) == c
+
+
+def test_rollback_confirmation(mdb, monkeypatch):
+    eid = add(mdb)
+    c = repo.reserver_evenement(NOW)
+
+    original = repo.repo_signalements.confirmer_credit_green_tokens
+
+    def panne(*args, **kwargs):
+        original(*args, **kwargs)
+        raise RuntimeError('panne pendant transaction')
+
+    monkeypatch.setattr(
+        repo.repo_signalements,
+        'confirmer_credit_green_tokens',
+        panne,
+    )
+
+    with pytest.raises(RuntimeError):
+        repo.marquer_envoye(
+            eid, c['claim_id'], NOW,
+            transaction_id='tx-rollback',
+        )
+
+    signal = mdb[get_settings().COL_SIGNALEMENTS].find_one(
+        {'_id': 's1'}
+    )
+
+    assert signal['statut'] == 'EN_TRAITEMENT'
+    assert signal['green_token_attribue'] is False
+    assert repo.recuperer_evenement(eid) == c

@@ -12,7 +12,8 @@ from pymongo.client_session import ClientSession
 from pymongo.collection import Collection
 
 from app.config import get_settings
-from app.db import get_db
+from app.db import get_db, get_client
+from app.repositories import signalements as repo_signalements
 
 from app.models.decision import Decision
 from app.models.signalement_metier import StatutSignalement
@@ -213,34 +214,74 @@ def marquer_envoye(
     evenement_id: str,
     claim_id: str,
     maintenant: datetime,
+    *,
+    transaction_id: str,
 ) -> None:
-    """Confirme qu'un événement a été traité."""
+    """Confirme le credit et synchronise le signalement."""
+
+    if (
+        not isinstance(transaction_id, str)
+        or not transaction_id.strip()
+    ):
+        raise ValueError("Transaction Auth invalide")
 
     maintenant = normaliser_utc(maintenant)
 
-    resultat = _collection().update_one(
-        {
-            "_id": evenement_id,
-            "statut": EN_COURS,
-            "claim_id": claim_id,
-        },
-        {
-            "$set": {
-                "statut": ENVOYE,
-                "sent_at": maintenant,
-                "updated_at": maintenant,
-                "derniere_erreur": None,
-                "prochaine_tentative": None,
-                "claim_id": None,
-                "claimed_at": None,
-            },
-        },
-    )
+    filtre = {
+        "_id": evenement_id,
+        "statut": EN_COURS,
+        "claim_id": claim_id,
+    }
 
-    if resultat.matched_count != 1:
-        raise ReservationOutboxPerdue(
-            f"Reservation perdue : {evenement_id}"
+    def confirmer(session):
+
+        evenement = _collection().find_one(
+            filtre,
+            session=session,
         )
+
+        if evenement is None:
+            raise ReservationOutboxPerdue(
+                f"Reservation perdue : {evenement_id}"
+            )
+
+        if evenement.get("type") != TYPE_GREEN_TOKENS:
+            raise EvenementIncoherent(
+                "Type evenement incompatible"
+            )
+
+        repo_signalements.confirmer_credit_green_tokens(
+            signalement_id=evenement["signalement_id"],
+            utilisateur_id=evenement["utilisateur_id"],
+            transaction_id=transaction_id,
+            maintenant=maintenant,
+            session=session,
+        )
+
+        resultat = _collection().update_one(
+            filtre,
+            {
+                "$set": {
+                    "statut": ENVOYE,
+                    "sent_at": maintenant,
+                    "updated_at": maintenant,
+                    "derniere_erreur": None,
+                    "prochaine_tentative": None,
+                    "claim_id": None,
+                    "claimed_at": None,
+                    "auth_transaction_id": transaction_id,
+                },
+            },
+            session=session,
+        )
+
+        if resultat.matched_count != 1:
+            raise ReservationOutboxPerdue(
+                f"Reservation perdue : {evenement_id}"
+            )
+
+    with get_client().start_session() as session:
+        session.with_transaction(confirmer)
 
 
 # ==========================================
